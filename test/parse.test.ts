@@ -31,6 +31,19 @@ describe("room types", () => {
   });
 });
 
+test("parse keeps the company code after the name", () => {
+  const r = parseRows([
+    "1030 *Doe,Jane,Mrs. C- FHR 05/11/26 08/11/26 3 RD1 2 0 1 PPM ASP CCG AXH20D USD 1,336 AX 0",
+    "1020 *Roe,Ann,Mrs. C- Preferred Partner 25/10/26 28/10/26 3 RD2 2 1 1 PPM PP DPP PRP20D USD 1,771",
+    "1060 *Lee,Mia,Ms. C- Abercrombie & Kent 25/10/26 28/10/26 3 RD2 3 0 1 PWA SO COG USD 0",
+  ]);
+  expect(r.map((x) => [x.name, x.cts])).toEqual([
+    ["Doe,Jane,Mrs.", "FHR"],
+    ["Roe,Ann,Mrs.", "Preferred Partner"],
+    ["Lee,Mia,Ms.", "Abercrombie & Kent"],
+  ]);
+});
+
 test("parses guest rows only", () => {
   const rows = parseRows(lines);
   expect(rows).toHaveLength(8);
@@ -38,6 +51,7 @@ test("parses guest rows only", () => {
     line: 4,
     room: "1020",
     name: "Poe,Ed,Mr.",
+    cts: "Preferred Partner",
     arrival: "25/10/26",
     departure: "28/10/26",
     nights: 3,

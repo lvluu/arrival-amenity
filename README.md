@@ -22,7 +22,9 @@ one start with empty settings on the new URL). The on-phone storage keys keep th
 - **Excel**: fills the Arrival sheet of the daily amenity workbook (`public/template.xlsx`, the staff's own sheet with
   every guest cleared) from the report, one file per arrival date named by the date (`06-11-2026.xlsx`); "All days" makes
   them all. Only what the PDF says is filled (room, bedrooms if more than 1, name, adults, children, ETA, dates,
-  transfer, AM codes); status, amenity detail and the food and drink sheets stay for staff. The column rules live in
+  transfer, AM codes, STATUS); amenity detail and the food and drink sheets stay for staff. STATUS comes from the report's
+  company code: "C- Preferred Partner" is PP, "C-" and a short code (FHR) is that code, an EMP code (EMPECE26) is EMP,
+  a longer company name is left empty. The column rules live in
   `COLUMNS` in `src/excel.ts` and are listed in Settings > "Excel columns". A day with more than 17 villas adds rows.
 - **Downloads**: `beds-guests_YYYY-MM-DD.pdf` (printable A4 list with a tick box per villa) and
   `beds-guests-evidence_YYYY-MM-DD.pdf` (the list, then the boxed report). On iPhone they open the share sheet.

@@ -2,6 +2,7 @@ import { guessBedrooms, type Settings } from "./settings";
 
 // Parses the Opera "Enhanced Pre Arrival Report" text lines into villas with bedrooms and guests.
 // A guest row: room, name [C/T/S], arrival, departure, nights, room type, adults, children, rooms, ...
+// The C/T/S part reads "C- Jersey David" (title and name) or "C- Preferred Partner" / "C- FHR" (no title).
 const ROW =
   /^(\d{3,5})\s+(.+?)\s+(\d\d\/\d\d\/\d\d)\s+(\d\d\/\d\d\/\d\d)\s+(\d+)\s+([A-Z][A-Z0-9]*)\s+(\d+)\s+(\d+)\s+(\d+)\b/;
 
@@ -9,6 +10,7 @@ export interface Row {
   line: number;
   room: string;
   name: string;
+  cts: string; // company / title code between the name and the arrival date ("C- FHR", "C- Preferred Partner", "")
   arrival: string;
   departure: string;
   nights: number;
@@ -43,14 +45,14 @@ export function parseRows(lines: string[]): Row[] {
     const m = line.trim().match(ROW);
     if (!m) return [];
     const [, room, nameCts, arrival, departure, nights, roomType, adults, children] = m;
+    // "C/T/S" is the company or title between the name and the arrival date ("C- FHR", "C- Preferred Partner").
+    const [name, cts] = nameCts.split(/\s[CTS]-\s/);
     return [
       {
         line: index,
         room,
-        name: nameCts
-          .split(/\s[CTS]-\s/)[0]
-          .replace(/^\*/, "")
-          .trim(),
+        name: name.replace(/^\*/, "").trim(),
+        cts: (cts ?? "").trim(),
         arrival,
         departure,
         nights: Number(nights),

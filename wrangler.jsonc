@@ -8,6 +8,8 @@
   // Bug reports: description + result + report PDF, kept 90 days. Read them with `mise run bugs`.
   // Deployed on the duck account (Workers Builds on push to main), so the namespace is duck's.
   "kv_namespaces": [{ "binding": "BUGS", "id": "9319f7114cc9455bab39b1dde010171f" }],
+  // Preview builds (pull requests) need their own namespace, wrangler refuses a preview deploy without it.
+  "previews": { "kv_namespaces": [{ "binding": "BUGS", "id": "93515ff1e272413fa847419b3e85a8f5" }] },
   "ratelimits": [{ "name": "BUG_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
   "preview_urls": false,
   "observability": { "enabled": true }

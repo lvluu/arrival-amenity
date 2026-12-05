@@ -6,7 +6,8 @@
   // The app is static and parses PDFs in the browser. The Worker only runs for /api/* (bug reports).
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   // Bug reports: description + result + report PDF, kept 90 days. Read them with `mise run bugs`.
-  "kv_namespaces": [{ "binding": "BUGS", "id": "a1b9db9ced7e4cae9f8d89468365b03e" }],
+  // Deployed on the duck account (Workers Builds on push to main), so the namespace is duck's.
+  "kv_namespaces": [{ "binding": "BUGS", "id": "9319f7114cc9455bab39b1dde010171f" }],
   "ratelimits": [{ "name": "BUG_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
   "preview_urls": false,
   "observability": { "enabled": true }

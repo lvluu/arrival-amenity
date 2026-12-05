@@ -53,8 +53,12 @@ is the Worker (bundled by wrangler). iPhone check in WebKit: `bun scripts/iphone
 
 ## Deploy
 
-Manual: `mise run deploy` (fetch tags, build, then `wrangler deploy`). CI (`.github/workflows/ci.yml`) runs check + build on every
-push and pull request; it does not deploy.
+Push to `main` = deployed: Cloudflare Workers Builds (duck account) clones the repo, runs `bun run build`, then
+`npx wrangler deploy` to the `arrival-amenity` Worker at https://arrival-amenity.1602.workers.dev/. Pull requests get a
+preview build against the preview KV namespace in `wrangler.jsonc`. Merged branches are deleted automatically.
+
+Manual fallback only if a build cannot run: `mise run deploy` (fetch tags, build, `wrangler deploy`) with the duck
+`CLOUDFLARE_API_TOKEN`. CI (`.github/workflows/ci.yml`) still runs check + build on every push and pull request.
 
 ## Versions
 

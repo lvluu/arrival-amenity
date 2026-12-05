@@ -137,6 +137,45 @@ test("the template ships no guest names", async () => {
   expect(names).toEqual([]);
 });
 
+test("sheet fills STATUS (K) from the report's company and employee code", async () => {
+  // Real report lines, Four Seasons Nam Hai, arrival 02/12/26 (guest names replaced).
+  const t = [
+    "Arrival Date 02/12/26",
+    "1020 Doe,Ed,Mr. C- FHR 02/12/26 05/12/26 3 RD2 2 0 1 PPM FHR CCG AXH20D USD 1,336 AX 0",
+    "3198118 2 17:30 VJ725 CAR_COMP",
+    "5260 *Roe,Ann,Mrs. C- Preferred Partner 02/12/26 05/12/26 3 RD2 2 0 1 PPM PP CCG PRP20D USD 1,771",
+    "3198119 1 16:00 VJ725 CAR_COMP",
+    "4210 *Moe,Kate,Ms. 02/12/26 06/12/26 4 VK 2 0 1 SPE WEB EMP EMPECE26 USD 129 CA 0",
+    "2969383 10 EMPECE26 12:10 own transfer",
+    "4110 *Poe,Liv,Ms. 02/12/26 06/12/26 4 VK 2 0 1 SPE WEB EMP EMPCMP26 USD 129 CA 0",
+    "2969384 10 EMPCMP26 13:40 own transfer",
+    "6070 *Lee,Adele,Ms. C- Abercrombie & Kent 02/12/26 08/12/26 3 RD2 3 0 1 PWA SO COG WL20D1 VND 42,589,065 CA 0",
+    "3229748 0 17:00 TA transfer/VN1",
+  ];
+  const r = parseRows(t);
+  expect(r.map((x) => [x.room, x.cts])).toEqual([
+    ["1020", "FHR"],
+    ["5260", "Preferred Partner"],
+    ["4210", ""],
+    ["4110", ""],
+    ["6070", "Abercrombie & Kent"],
+  ]);
+  const wb = await read(await arrivalXlsx(await template(), "02/12/26", arrivalRows(summarize(r, DEFAULTS), r, t)));
+  const ws = wb.getWorksheet("Arrival");
+  expect(["K3", "K4", "K5", "K6", "K7"].map((c) => ws?.getCell(c).value)).toEqual(["FHR", "PP", "EMP", "EMP", null]);
+});
+
+test("a villa whose company is a long name writes no STATUS", async () => {
+  const t = [
+    "Arrival Date 02/12/26",
+    "6070 *Lee,Adele,Ms. C- Abercrombie & Kent 02/12/26 08/12/26 3 RD2 3 0 1 PWA SO COG WL20D1 VND 0 CA 0",
+    "3229748 0 17:00 TA transfer/VN1",
+  ];
+  const r = parseRows(t);
+  const wb = await read(await arrivalXlsx(await template(), "02/12/26", arrivalRows(summarize(r, DEFAULTS), r, t)));
+  expect(wb.getWorksheet("Arrival")?.getCell("K3").value).toBeNull();
+});
+
 test("consecutive booking is found", () => {
   expect(consecutiveDeparture("Party 3106883: consecutive bookings (06-10 Nov 2026)")).toBe("10/11/26");
   expect(consecutiveDeparture("consecutive booking (30 Oct - 02 Nov 2026)")).toBe("02/11/26");

@@ -1,6 +1,6 @@
-// Daily amenity Excel: the staff's own workbook (public/template.xlsx, cleared copy of their sheet) with the
+// "Daily amenity Excel: the staff's own workbook (public/template.xlsx, cleared copy of their sheet) with the
 // "Arrival" sheet filled from the report, one file per arrival date ("06-11-2026.xlsx"). Only what the PDF says is filled;
-// columns that need asking around (status, amenity detail, food and drink requests) stay empty for staff.
+// columns that need asking around (amenity detail, food and drink requests) stay empty for staff.
 // COLUMNS is shown in Settings, so the rules staff read are the rules the code runs.
 import type { Workbook } from "exceljs";
 import { mainLine, type Row, type Summary, type Villa } from "./parse";
@@ -20,7 +20,11 @@ export const COLUMNS: [col: string, header: string, rule: string][] = [
     'Departure date; a "consecutive bookings" comment replaces it with the end of that range, written "10/11/2026 (Consecutive)"',
   ],
   ["J", "REMARK", '"own transfer" or "TA transfer" from the transfer column, else empty'],
-  ["K", "STATUS", "Empty, staff fill"],
+  [
+    "K",
+    "STATUS",
+    'From the report\'s company code: "C- Preferred Partner" is PP, "C-" and a short code (2-6 letters/digits, FHR) is that code, an EMP code on the booking (EMPECE26) is EMP; otherwise empty, staff fill',
+  ],
   ["L", "Code", "AM numbers from Specials and Traces (AM22, AM5 = 22 and 5); 10 when the PDF has none"],
   ["M", "AMENITY DETAIL", '"Standard"; staff change it when the boss asks for more'],
 ];
@@ -42,6 +46,7 @@ export interface ArrivalRow {
   consecutive: string | null; // departure of a "consecutive bookings" comment; it replaces `departure` in the sheet
   remark: string;
   codes: string[];
+  status: string; // STATUS column K: FHR, PP, EMP, or "" for staff
 }
 
 const AMENITY = "Standard"; // default amenity detail
@@ -67,6 +72,15 @@ export function consecutiveDeparture(text: string): string | null {
 
 const CONSECUTIVE = /consecutive bookings?\s*\(/i;
 
+// STATUS from the report's company code: "Preferred Partner" -> PP, "FHR" -> FHR, "Abercrombie & Kent" -> "".
+// Failing that, an employee code on the booking (EMPECE26, EMPCMP26, ...) -> EMP.
+export function status(cts: string, texts: string[]): string {
+  const company = cts.trim();
+  if (/^preferred partner$/i.test(company)) return "PP";
+  if (/^[A-Z0-9]{2,6}$/.test(company)) return company;
+  return texts.some((t) => /\bEMP[A-Z0-9]+\b/.test(t)) ? "EMP" : "";
+}
+
 // Report lines holding each villa's "consecutive bookings" comment (room -> lines), for the red circle on the PDF.
 export function consecutiveLines(summary: Summary, rows: Row[], texts: string[]): Map<string, number[]> {
   const starts = rows.map((r) => r.line);
@@ -86,6 +100,7 @@ function arrivalRow(v: Villa, texts: string[], starts: number[], row: Row): Arri
   const eta = conf.match(/\b(\d\d:\d\d)\b/)?.[1] ?? "";
   const remark = /own transfer/i.test(conf) ? "own transfer" : /TA transfer/i.test(conf) ? "TA transfer" : "";
   const all = v.lines.flatMap((l) => block(texts, starts, l)).join(" ");
+  const ownLines = v.lines.flatMap((l) => block(texts, starts, l));
   const codes = [...new Set([...all.matchAll(/\bAM(\d+)\b/g)].map((m) => m[1]))];
   const DEFAULT_CODE = "10"; // standard amenity, what staff write when the report names none
   const consecutive = consecutiveDeparture(all);
@@ -101,6 +116,7 @@ function arrivalRow(v: Villa, texts: string[], starts: number[], row: Row): Arri
     consecutive,
     remark,
     codes: codes.length ? codes : [DEFAULT_CODE],
+    status: status(row.cts, ownLines),
   };
 }
 
@@ -173,6 +189,7 @@ export async function arrivalXlsx(template: ArrayBuffer, day: string, list: Arri
     r.getCell("H").numFmt = DATE_FORMAT;
     r.getCell("I").numFmt = DATE_FORMAT;
     r.getCell("J").value = a.remark || null;
+    r.getCell("K").value = a.status || null;
     r.getCell("L").value = a.codes.length === 1 ? Number(a.codes[0]) : a.codes.join("\n") || null;
     r.getCell("M").value = AMENITY;
   });

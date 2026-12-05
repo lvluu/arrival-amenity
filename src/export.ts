@@ -129,6 +129,10 @@ function villaRow(page: PDFPage, f: Fonts, v: Villa, lines: Line[], y: number, z
   const base = y - 14;
   text(page, v.room, COLS.villa + 4, base, 11, f.bold);
   text(page, v.roomType, COLS.type, base, 10.5, f.regular);
+  if (v.status) {
+    const x = COLS.type + f.regular.widthOfTextAtSize(latin(v.roomType), 10.5) + 5;
+    text(page, v.status, x, base, 8.5, f.bold, MUTED);
+  }
   right(page, String(v.bedrooms), COLS.bedrooms, base, 12, f.bold, ACCENT);
   right(page, String(v.adults), COLS.adults, base, 10.5, f.regular);
   right(page, String(v.children), COLS.children, base, 10.5, f.regular);

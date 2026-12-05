@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { arrivalDates, parseRows, summarize } from "../src/parse";
+import { arrivalDates, parseRows, status, summarize } from "../src/parse";
 import { confirm, DEFAULTS, guessBedrooms, sanitize, withDetected } from "../src/settings";
 
 // Made-up guests, real row layout.
@@ -90,6 +90,37 @@ test("sanitize drops bad stored settings and old fruit keys", () => {
     roomTypes: { RL3: 3 },
     unconfirmed: ["RL3"],
   });
+});
+
+// Real report lines, guest names replaced. The EMP code sits on the continuation line under the booking row.
+const statusLines = [
+  "Arrival Date 02/12/26",
+  "1020 Doe,Ed,Mr. C- FHR 02/12/26 05/12/26 3 RD2 2 0 1 PPM FHR CCG AXH20D USD 1,336 AX 0",
+  "3198118 2 17:30 VJ725 CAR_COMP",
+  "5260 *Roe,Ann,Mrs. C- Preferred Partner 02/12/26 05/12/26 3 RD2 2 0 1 PPM PP CCG PRP20D USD 1,771",
+  "3198119 1 16:00 VJ725 CAR_COMP",
+  "4210 *Moe,Kate,Ms. 02/12/26 06/12/26 4 VK 2 0 1 SPE WEB EMP EMPECE26 USD 129 CA 0",
+  "2969383 10 EMPECE26 12:10 own transfer",
+  "6070 *Lee,Adele,Ms. C- Abercrombie & Kent 02/12/26 08/12/26 3 RD2 3 0 1 PWA SO COG WL20D1 VND 0 CA 0",
+  "3229748 0 17:00 TA transfer/VN1",
+];
+
+test("summarize gives each villa its STATUS from the report", () => {
+  const s = summarize(parseRows(statusLines), DEFAULTS, statusLines);
+  expect(s.villas.map((v) => [v.room, v.status])).toEqual([
+    ["1020", "FHR"],
+    ["5260", "PP"],
+    ["4210", "EMP"], // EMPECE26 on the line under the booking
+    ["6070", ""], // a long company name: no status
+  ]);
+});
+
+test("status reads the company code, then an EMP code", () => {
+  expect(status("FHR", [])).toBe("FHR");
+  expect(status("Preferred Partner", [])).toBe("PP");
+  expect(status("Abercrombie & Kent", [])).toBe("");
+  expect(status("", ["2969383 10 EMPECE26 12:10"])).toBe("EMP");
+  expect(status("", ["2969383 2 17:30 VJ725"])).toBe("");
 });
 
 test("multi-day report: one list per arrival date, same villa on two dates stays apart", () => {

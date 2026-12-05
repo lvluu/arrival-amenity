@@ -27,7 +27,7 @@ const texts = [
 ];
 
 const rows = parseRows(texts);
-const list = arrivalRows(summarize(rows, DEFAULTS), rows, texts);
+const list = arrivalRows(summarize(rows, DEFAULTS, texts), rows, texts);
 
 test("arrival rows take ETA, transfer and AM codes from each booking's lines", () => {
   expect(list.map((a) => [a.room, a.bedrooms, a.name, a.adults, a.children, a.eta, a.remark, a.codes])).toEqual([
@@ -160,7 +160,7 @@ test("sheet fills STATUS (K) from the report's company and employee code", async
     ["4110", ""],
     ["6070", "Abercrombie & Kent"],
   ]);
-  const wb = await read(await arrivalXlsx(await template(), "02/12/26", arrivalRows(summarize(r, DEFAULTS), r, t)));
+  const wb = await read(await arrivalXlsx(await template(), "02/12/26", arrivalRows(summarize(r, DEFAULTS, t), r, t)));
   const ws = wb.getWorksheet("Arrival");
   expect(["K3", "K4", "K5", "K6", "K7"].map((c) => ws?.getCell(c).value)).toEqual(["FHR", "PP", "EMP", "EMP", null]);
 });
@@ -172,7 +172,7 @@ test("a villa whose company is a long name writes no STATUS", async () => {
     "3229748 0 17:00 TA transfer/VN1",
   ];
   const r = parseRows(t);
-  const wb = await read(await arrivalXlsx(await template(), "02/12/26", arrivalRows(summarize(r, DEFAULTS), r, t)));
+  const wb = await read(await arrivalXlsx(await template(), "02/12/26", arrivalRows(summarize(r, DEFAULTS, t), r, t)));
   expect(wb.getWorksheet("Arrival")?.getCell("K3").value).toBeNull();
 });
 
@@ -188,7 +188,7 @@ test("consecutive booking is found", () => {
     "4200 Roe,Kai,Mr. 06/11/26 09/11/26 4 VK 2 0 1 WHO EM DPG WO20D USD 568 CA 0",
   ];
   const r = parseRows(t);
-  expect(arrivalRows(summarize(r, DEFAULTS), r, t).map((a) => [a.departure, a.consecutive])).toEqual([
+  expect(arrivalRows(summarize(r, DEFAULTS, t), r, t).map((a) => [a.departure, a.consecutive])).toEqual([
     ["08/11/26", "10/11/26"],
     ["09/11/26", null],
   ]);
@@ -202,7 +202,7 @@ test("sheet writes a consecutive departure as 'date (Consecutive)'", async () =>
     "4200 Roe,Kai,Mr. 06/11/26 09/11/26 4 VK 2 0 1 WHO EM DPG WO20D USD 568 CA 0",
   ];
   const r = parseRows(t);
-  const wb = await read(await arrivalXlsx(await template(), "06/11/26", arrivalRows(summarize(r, DEFAULTS), r, t)));
+  const wb = await read(await arrivalXlsx(await template(), "06/11/26", arrivalRows(summarize(r, DEFAULTS, t), r, t)));
   const ws = wb.getWorksheet("Arrival");
   const at = (c: string) => ws?.getCell(c).value;
   expect(at("I3")).toBe("10/11/2026 (Consecutive)");
@@ -216,5 +216,5 @@ test("finds the line of each villa's consecutive comment", () => {
     "4200 Roe,Kai,Mr. 06/11/26 09/11/26 4 VK 2 0 1 WHO EM DPG WO20D USD 568 CA 0",
   ];
   const r = parseRows(t);
-  expect(consecutiveLines(summarize(r, DEFAULTS), r, t)).toEqual(new Map([["5220", [1]]]));
+  expect(consecutiveLines(summarize(r, DEFAULTS, t), r, t)).toEqual(new Map([["5220", [1]]]));
 });

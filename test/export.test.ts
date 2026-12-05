@@ -33,7 +33,7 @@ async function report(): Promise<Uint8Array> {
 }
 
 const input = () => {
-  const summary = summarize(parseRows(texts), DEFAULTS);
+  const summary = summarize(parseRows(texts), DEFAULTS, texts);
   return { fileName: "Arrival Detail.pdf", lines, summary };
 };
 
@@ -64,7 +64,7 @@ test("evidence PDF is order page + every report page", async () => {
 
 test("long lists continue on more order pages", async () => {
   const many = Array.from({ length: 60 }, (_, i) => `${1000 + i} *Doe,A,Mr. 25/10/26 26/10/26 1 VK 2 0 1 X`);
-  const summary = summarize(parseRows(many), DEFAULTS);
+  const summary = summarize(parseRows(many), DEFAULTS, many);
   const doc = await PDFDocument.load(await orderPdf({ ...input(), lines: toLines(many), summary }));
   expect(doc.getPageCount()).toBeGreaterThan(1);
 });

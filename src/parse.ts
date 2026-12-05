@@ -32,6 +32,7 @@ export interface Villa {
   guests: number;
   bedrooms: number;
   checkType: boolean; // room type was added automatically and nobody has checked its bedrooms yet
+  status: string; // STATUS: FHR, PP, EMP, or "" when the report names no code
 }
 
 export interface Summary {
@@ -64,6 +65,13 @@ export function parseRows(lines: string[]): Row[] {
   });
 }
 
+// The report lines after a guest row, up to the next guest row: conf. no., ETA, transfer, specials, traces, and codes
+// like an EMP employee code that belong to that booking.
+export function block(texts: string[], line: number): string[] {
+  const end = texts.findIndex((t, i) => i > line && ROW.test(t.trim()));
+  return texts.slice(line + 1, end < 0 ? texts.length : end);
+}
+
 // "25/10/26" (report format, dd/mm/yy) -> Date, or null.
 export function reportDate(s: string | undefined): Date | null {
   const m = s?.match(/^(\d\d)\/(\d\d)\/(\d\d)$/);
@@ -77,8 +85,9 @@ export function arrivalDates(rows: Row[]): string[] {
 }
 
 // One villa per arrival date and room number: every row of that room on that day is summed. Rows with 0 guests are sharers and add nothing;
-// a villa whose rows all have 0 guests is not counted.
-export function summarize(rows: Row[], settings: Settings): Summary {
+// a villa whose rows all have 0 guests is not counted. `texts` are the report's line texts: the STATUS can also sit on a
+// line under the booking (an EMP code).
+export function summarize(rows: Row[], settings: Settings, texts: string[] = []): Summary {
   const byRoom = new Map<string, Row[]>(); // keyed by date too: a villa can leave and get new guests the same report
   for (const r of rows) {
     const key = `${r.arrival} ${r.room}`;
@@ -101,6 +110,7 @@ export function summarize(rows: Row[], settings: Settings): Summary {
       guests: adults + children,
       bedrooms: settings.roomTypes[main.roomType] ?? guessBedrooms(main.roomType),
       checkType: !(main.roomType in settings.roomTypes) || settings.unconfirmed.includes(main.roomType),
+      status: status(main.cts, texts.length ? block(texts, main.line) : []),
     };
   });
   const villas = all.filter((v) => v.guests > 0);
@@ -126,3 +136,14 @@ export const mainLine = (v: Villa): number =>
       v.rowGuests.findIndex((g) => g > 0),
     )
   ];
+
+// STATUS from the report's company code: "Preferred Partner" -> PP, "FHR" -> FHR, "Abercrombie & Kent" -> "".
+// Failing that, an employee code on the booking (EMPECE26, EMPCMP26, ...) -> EMP.
+export const EMP_CODE = /\bEMP[A-Z0-9]+\b/;
+
+export function status(cts: string, texts: string[]): string {
+  const company = cts.trim();
+  if (/^preferred partner$/i.test(company)) return "PP";
+  if (/^[A-Z0-9]{2,6}$/.test(company)) return company;
+  return texts.some((t) => EMP_CODE.test(t)) ? "EMP" : "";
+}

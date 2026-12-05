@@ -1,6 +1,6 @@
 import { sendBug } from "./bug-report";
 import { type Kind, prepare, save } from "./downloads";
-import { cropComment, cropRow, markPage, release } from "./evidence";
+import { blockLines, cropComment, cropRow, markPage, release, statusItems, statusText } from "./evidence";
 import { arrivalRows, arrivalXlsx, COLUMNS, consecutiveLines, longDate, OTHER_RULES, xlsxName } from "./excel";
 import { arrivalDates, mainLine, parseRows, type Row, reportDate, type Summary, summarize, type Villa } from "./parse";
 import { type Line, openPdf, type PageImage, type PDFDocumentProxy, readLines, renderPage } from "./pdf";
@@ -37,7 +37,7 @@ function clearMarked() {
 function markedPage(p: number): HTMLCanvasElement | null {
   const src = pages.get(p);
   if (!src) return null;
-  const hit = marked.get(p) ?? markPage(src, p, summary.villas, lines, [...notes.values()].flat());
+  const hit = marked.get(p) ?? markPage(src, p, summary.villas, lines, [...notes.values()].flat(), rows);
   marked.set(p, hit);
   return hit;
 }
@@ -67,12 +67,13 @@ let notes = new Map<string, number[]>(); // room -> report lines with a "consecu
 function villaItem(v: Villa): string {
   const sum = v.lines.length > 1 ? `, ${v.lines.length} rows: ${v.rowGuests.join(" + ")}` : "";
   const until = consecutive.get(v.room);
+  const badge = v.status ? `<span class="type status">${esc(v.status)}</span>` : "";
   const flag =
     (v.checkType ? `<span class="flag">New type: check bedrooms</span>` : "") +
     (until ? `<span class="flag">Consecutive booking, leaves ${esc(longDate(until))}</span>` : "");
   return `<li><details data-room="${esc(v.room)}"${openRooms.has(v.room) ? " open" : ""}>
     <summary>
-      <span class="villa"><b>${esc(v.room)}</b><span class="type">${esc(v.roomType)}</span></span>
+      <span class="villa"><b>${esc(v.room)}</b><span class="type">${esc(v.roomType)}</span>${badge}</span>
       <span class="sub">${guestWords(v)}${sum}${flag}</span>
       <span class="num beds"><b>${v.bedrooms}</b><span>bedroom${v.bedrooms === 1 ? "" : "s"}</span></span>
       <span class="num guests"><b>${v.guests}</b><span>guest${v.guests === 1 ? "" : "s"}</span></span>
@@ -94,6 +95,16 @@ function fillProof(d: HTMLDetailsElement) {
       : ` Guests: ${guestWords(v)}.`;
   why.textContent = beds + guests;
   proof.append(why);
+  if (v.status) {
+    const main = mainLine(v);
+    const from = statusText(
+      statusItems(v, lines[main], blockLines(lines, main), rows.find((r) => r.line === main)?.cts),
+    );
+    const status = document.createElement("p");
+    status.className = "why status-why";
+    status.textContent = `STATUS ${v.status}${from ? ` (from "${from}")` : ""}`;
+    proof.append(status);
+  }
   for (const l of v.lines) {
     const { page } = lines[l];
     const src = pages.get(page);
@@ -178,6 +189,7 @@ function sheetFile(d: string): Promise<File> {
         summarize(
           rows.filter((r) => r.arrival === d),
           settings,
+          lines.map((l) => l.text),
         ),
         rows,
         lines.map((l) => l.text),
@@ -228,6 +240,7 @@ function render() {
   summary = summarize(
     rows.filter((r) => r.arrival === day),
     settings,
+    lines.map((l) => l.text),
   );
   consecutive = new Map(
     arrivalRows(

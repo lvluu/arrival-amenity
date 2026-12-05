@@ -3,7 +3,7 @@
 // columns that need asking around (amenity detail, food and drink requests) stay empty for staff.
 // COLUMNS is shown in Settings, so the rules staff read are the rules the code runs.
 import type { Workbook } from "exceljs";
-import { mainLine, type Row, type Summary, type Villa } from "./parse";
+import { block, mainLine, type Row, type Summary, type Villa } from "./parse";
 
 export const COLUMNS: [col: string, header: string, rule: string][] = [
   ["A", "BTB", "Empty, staff fill"],
@@ -23,7 +23,7 @@ export const COLUMNS: [col: string, header: string, rule: string][] = [
   [
     "K",
     "STATUS",
-    'From the report\'s company code: "C- Preferred Partner" is PP, "C-" and a short code (2-6 letters/digits, FHR) is that code, an EMP code on the booking (EMPECE26) is EMP; otherwise empty, staff fill',
+    'From the report\'s company code: "C- Preferred Partner" is PP, "C-" and a short code (2-6 letters/digits, FHR) is that code, an EMP code on the booking (EMPECE26) is EMP; a long company name leaves it empty. Shown in the Count beds list and circled red on the PDF evidence',
   ],
   ["L", "Code", "AM numbers from Specials and Traces (AM22, AM5 = 22 and 5); 10 when the PDF has none"],
   ["M", "AMENITY DETAIL", '"Standard"; staff change it when the boss asks for more'],
@@ -46,18 +46,12 @@ export interface ArrivalRow {
   consecutive: string | null; // departure of a "consecutive bookings" comment; it replaces `departure` in the sheet
   remark: string;
   codes: string[];
-  status: string; // STATUS column K: FHR, PP, EMP, or "" for staff
+  status: string; // STATUS column K: FHR, PP, EMP, or "" when the report names no code
 }
 
 const AMENITY = "Standard"; // default amenity detail
 const FIRST = 3; // first villa row in the Arrival sheet
 const SLOTS = 17; // template rows 3..19 before the in-house block
-
-// Lines after a guest row up to the next guest row: conf. no., ETA, transfer, specials, traces.
-function block(texts: string[], starts: number[], line: number): string[] {
-  const end = starts.find((s) => s > line) ?? texts.length;
-  return texts.slice(line + 1, end);
-}
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
@@ -72,15 +66,6 @@ export function consecutiveDeparture(text: string): string | null {
 
 const CONSECUTIVE = /consecutive bookings?\s*\(/i;
 
-// STATUS from the report's company code: "Preferred Partner" -> PP, "FHR" -> FHR, "Abercrombie & Kent" -> "".
-// Failing that, an employee code on the booking (EMPECE26, EMPCMP26, ...) -> EMP.
-export function status(cts: string, texts: string[]): string {
-  const company = cts.trim();
-  if (/^preferred partner$/i.test(company)) return "PP";
-  if (/^[A-Z0-9]{2,6}$/.test(company)) return company;
-  return texts.some((t) => /\bEMP[A-Z0-9]+\b/.test(t)) ? "EMP" : "";
-}
-
 // Report lines holding each villa's "consecutive bookings" comment (room -> lines), for the red circle on the PDF.
 export function consecutiveLines(summary: Summary, rows: Row[], texts: string[]): Map<string, number[]> {
   const starts = rows.map((r) => r.line);
@@ -94,13 +79,12 @@ export function consecutiveLines(summary: Summary, rows: Row[], texts: string[])
   return new Map(found.filter(([, at]) => at.length));
 }
 
-function arrivalRow(v: Villa, texts: string[], starts: number[], row: Row): ArrivalRow {
-  const own = block(texts, starts, row.line);
+function arrivalRow(v: Villa, texts: string[], row: Row): ArrivalRow {
+  const own = block(texts, row.line);
   const conf = own.find((t) => /^\d{6,8}\s/.test(t)) ?? "";
   const eta = conf.match(/\b(\d\d:\d\d)\b/)?.[1] ?? "";
   const remark = /own transfer/i.test(conf) ? "own transfer" : /TA transfer/i.test(conf) ? "TA transfer" : "";
-  const all = v.lines.flatMap((l) => block(texts, starts, l)).join(" ");
-  const ownLines = v.lines.flatMap((l) => block(texts, starts, l));
+  const all = v.lines.flatMap((l) => block(texts, l)).join(" ");
   const codes = [...new Set([...all.matchAll(/\bAM(\d+)\b/g)].map((m) => m[1]))];
   const DEFAULT_CODE = "10"; // standard amenity, what staff write when the report names none
   const consecutive = consecutiveDeparture(all);
@@ -116,17 +100,15 @@ function arrivalRow(v: Villa, texts: string[], starts: number[], row: Row): Arri
     consecutive,
     remark,
     codes: codes.length ? codes : [DEFAULT_CODE],
-    status: status(row.cts, ownLines),
+    status: v.status, // the same value the villa list and the PDF evidence show
   };
 }
 
 // One Arrival row per counted villa of the day. `rows` and `texts` are the whole report, to find each block's end.
 export function arrivalRows(summary: Summary, rows: Row[], texts: string[]): ArrivalRow[] {
-  const starts = rows.map((r) => r.line);
   return summary.villas.map((v) => {
-    const main = mainLine(v);
-    const row = rows.find((r) => r.line === main) as Row;
-    return arrivalRow(v, texts, starts, row);
+    const row = rows.find((r) => r.line === mainLine(v)) as Row;
+    return arrivalRow(v, texts, row);
   });
 }
 

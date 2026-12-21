@@ -6,7 +6,7 @@
     "build": "bun scripts/build.ts",
     "dev": "bun run build && wrangler dev",
     "test": "bun test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "format:check": "biome format .",
@@ -24,7 +24,7 @@
     "@types/bun": "^1.4.4",
     "jszip": "3.10.1",
     "playwright-core": "1.63.0",
-    "typescript": "7.0.2",
+    "tsrs": "7.1.0",
     "wrangler": "4.156.0"
   }
 }
